@@ -1,0 +1,1835 @@
+clc;
+clear;
+close all;
+rng(42,'twister');
+
+%% DP-DMANN–AFCM–EBHO–TDCOR Framework
+% Published reference reconstruction and experimental simulation
+% Figures 7–23
+
+out = fullfile(pwd,'Figures_7_to_23');
+
+if ~exist(out,'dir')
+    mkdir(out);
+end
+
+names = {'MUMLP','ML-HSOR','SRWOA','EEC-GC','Proposed'};
+
+%% SECTION 1: SIMULATION INITIALIZATION
+[n,k,r,P] = simulationConfiguration();
+
+%% SECTION 2: LOAD PUBLISHED REFERENCE DATA
+R = publishedReferenceData();
+
+%% SECTION 3: GENERATE ALL 17 REFERENCE GRAPHS
+
+C = [
+0.15 0.25 0.95
+0.10 0.90 0.10
+1.00 0.00 0.00
+0.35 0.00 0.45
+1.00 0.50 0.05];
+
+%% FIGURE 7 – COST FUNCTION
+
+C7 = C;
+C7([2 3],:) = C7([3 2],:);
+
+lineGraph(7,'Cost_Function',k,R{7},names,...
+    'Number of Clusters','Cost Function',...
+    [0 2000],0:400:2000,'southeast',false,C7,out);
+
+%% FIGURE 8 – DISPERSION VALUE
+
+lineGraph(8,'Dispersion',k,R{8},names,...
+    'Number of clusters','Dispersion Value',...
+    [0 10],0:2:10,'northwest',false,C,out);
+
+%% FIGURE 9 – NETWORK LIFETIME
+
+C9 = [1 0 0;0.1 0.9 0.1;0 0 1];
+
+f = lineGraph(9,'Network_Lifetime',k,R{9},...
+    {'FND','HND','LND'},...
+    'Algorithms','Network Lifetime (rounds)',...
+    [0 3500],0:500:3500,'northwest',false,C9,out);
+
+xticklabels(names);
+exportFigure(f,9,'Network_Lifetime',out);
+
+%% FIGURE 10 – AVERAGE DELAY
+
+lineGraph(10,'Average_Delay',n,R{10},names,...
+    'Number of nodes','Average Delay (ms)',...
+    [50 250],50:50:250,'northwest',false,C,out);
+
+%% FIGURE 11 – PACKET DELIVERY RATIO
+
+lineGraph(11,'Packet_Delivery_Ratio',n,R{11},names,...
+    'Number of nodes','Packet Delivery Ratio (%)',...
+    [.2 1],.2:.2:1,'southwest',false,C,out);
+
+%% FIGURE 12 – EFFICIENCY RATE
+
+lineGraph(12,'Efficiency_Rate',n,R{12},names,...
+    'Number of nodes','Efficiency rate%',...
+    [80 100],80:2:100,'southwest',false,C,out);
+
+%% FIGURE 13 – DETECTION RATIO
+
+lineGraph(13,'Detection_Ratio',n,R{13},names,...
+    'Number of nodes','Detection Ratio%',...
+    [0 100],0:20:100,'southwest',false,C,out);
+
+%% FIGURE 14 – THROUGHPUT
+
+lineGraph(14,'Throughput',n,R{14},names,...
+    'Number of nodes','Throughput (Mbps)',...
+    [0 1],0:.2:1,'southwest',false,C,out);
+
+%% FIGURE 15 – ENERGY CONSUMPTION
+
+lineGraph(15,'Energy_Consumption',n,R{15},names,...
+    'Number of nodes','Energy Consumption (mJ)',...
+    [0 200],0:30:180,'southwest',false,C,out);
+
+%% FIGURE 16 – BUFFER OCCUPANCY
+
+lineGraph(16,'Buffer_Occupancy',n,R{16},names,...
+    'Number of nodes','Buffer Occupancy (%)',...
+    [0 50],0:10:50,'northeast',false,C,out);
+
+%% FIGURE 17 – JITTER
+
+lineGraph(17,'Jitter',n,R{17},names,...
+    'Number of nodes','Jitter (ms)',...
+    [0 1],0:.2:1,'southwest',false,C,out);
+
+%% FIGURE 18 – PACKET LOSS RATIO
+
+lineGraph(18,'Packet_Loss_Ratio',n,R{18},names,...
+    'Number of nodes','Packet Loss Ratio (%)',...
+    [0 20],0:5:20,'northwest',false,C,out);
+
+%% FIGURE 19 – ALIVE SENSOR NODES
+
+lineGraph(19,'Alive_Sensor_Nodes',r,R{19},names,...
+    'Number of rounds','Alive Sensor Nodes',...
+    [0 100],0:20:100,'northeast',true,C,out);
+
+%% FIGURE 20 – DEAD SENSOR NODES
+
+lineGraph(20,'Dead_Sensor_Nodes',r,R{20},names,...
+    'Number of rounds','Dead Sensor Nodes',...
+    [0 100],0:20:100,'southeast',true,C,out);
+
+%% FIGURE 21 – RESIDUAL ENERGY
+
+lineGraph(21,'Residual_Energy',r,R{21},names,...
+    'Number of rounds','Residual Energy (Joules)',...
+    [0 100],0:20:100,'northeast',true,C,out);
+
+%% FIGURE 22 – ERROR CALCULATION
+
+f = newFigure(22);
+
+b = bar(k,R{22},'grouped','BarWidth',0.8);
+
+b(1).FaceColor = [1 0 0];
+b(2).FaceColor = [0 1 1];
+b(3).FaceColor = [0 0 1];
+
+for j = 1:3
+    b(j).EdgeColor = [0.35 0.35 0.35];
+    b(j).LineWidth = 0.65;
+end
+
+formatAxes('Algorithms','Performance Evaluation%',...
+    [.5 5.5],[0 4.25],k,0:.5:4);
+
+xticklabels(names);
+ytickformat('%.1f');
+
+set(gca,'GridLineStyle','-.');
+
+legend(b,{'MAE','MAPE','R^2'},...
+    'Location','northeast');
+
+exportFigure(f,22,'Error_Calculation',out);
+
+%% FIGURE 23 – PREDICTION ACCURACY
+
+f = newFigure(23);
+
+hold on;
+
+b = bar(k,R{23},0.4,...
+    'FaceColor',[0.94 0.89 0.20],...
+    'EdgeColor',[0.45 0.42 0.12]);
+
+for j = 1:5
+
+    for c = 0:1.8:R{23}(j)+40
+
+        lo = max(0,(c-R{23}(j))/100);
+        hi = min(0.4,c/100);
+
+        if hi > lo
+
+            plot(j-0.2+[lo hi],...
+                c-100*[lo hi],...
+                'Color',[0.68 0.62 0.10],...
+                'LineWidth',0.3,...
+                'HandleVisibility','off');
+
+        end
+    end
+end
+
+formatAxes('Algorithms','Prediction accuracy (%)',...
+    [.5 5.5],[0 110],k,0:20:100);
+
+xticklabels(names);
+
+legend(b,'Prediction accuracy (%)',...
+    'Location','northeast');
+
+exportFigure(f,23,'Prediction_Accuracy',out);
+
+%% SAVE ALL PUBLISHED REFERENCE VALUES
+
+for j = 7:23
+
+    writematrix(R{j},fullfile(out,...
+        sprintf('Figure%d_reference.csv',j)));
+
+end
+
+fprintf('\nAll 17 reference graphs generated.\n');
+
+%% SECTION 4: DP-DMANN
+% Deep Prediction using Deep Multi-Attention Neural Network
+% CNN + LSTM + Multi-Head Self-Attention
+% Reconstructed training on synthetic agricultural sensor data.
+
+fprintf('\nTraining DP-DMANN...\n');
+
+data = generateSensorData(5000);
+
+trainEnd = 3500;
+valEnd = 4250;
+
+mu = mean(data(1:trainEnd,:),1);
+sigma = std(data(1:trainEnd,:),0,1);
+
+sigma(sigma<eps) = 1;
+
+data = (data-mu)./sigma;
+
+[XTrain,YTrain] = createSequences(...
+    data(1:trainEnd,:),P.windowLength,4);
+
+[XVal,YVal] = createSequences(...
+    data(trainEnd+1:valEnd,:),P.windowLength,4);
+
+[XTest,YTest] = createSequences(...
+    data(valEnd+1:end,:),P.windowLength,4);
+
+%% DP-DMANN Hyperparameter Calibration
+
+learningRates = [0.0005 0.001 0.002];
+hiddenUnits = [64 128];
+
+bestError = inf;
+bestNet = [];
+bestP = P;
+
+for lr = learningRates
+
+    for units = hiddenUnits
+
+        trial = P;
+        trial.learningRate = lr;
+        trial.lstmUnits = units;
+
+        rng(42,'twister');
+
+        layers = buildDPDMANN(trial);
+
+        options = trainingOptions('adam',...
+            'InitialLearnRate',lr,...
+            'MaxEpochs',P.epochs,...
+            'MiniBatchSize',P.batchSize,...
+            'GradientThreshold',1,...
+            'Shuffle','every-epoch',...
+            'Verbose',false,...
+            'Plots','none');
+
+        net = trainNetwork(...
+            XTrain,YTrain,layers,options);
+
+        yp = predict(net,XVal);
+
+        actual = double(YVal(:))*sigma(4)+mu(4);
+        predicted = double(yp(:))*sigma(4)+mu(4);
+
+        M = predictionMetrics(actual,predicted);
+
+        target = R{22}(5,:);
+
+        err = sqrt(mean(...
+            ((M-target)./max(abs(target),eps)).^2));
+
+        fprintf('LR %.4f | Units %d | Error %.5f\n',...
+            lr,units,err);
+
+        if err < bestError
+
+            bestError = err;
+            bestNet = net;
+            bestP = trial;
+
+        end
+    end
+end
+
+P = bestP;
+
+%% DP-DMANN Independent Test Evaluation
+
+yp = predict(bestNet,XTest);
+
+actual = double(YTest(:))*sigma(4)+mu(4);
+predicted = double(yp(:))*sigma(4)+mu(4);
+
+S.ErrorMetrics = predictionMetrics(actual,predicted);
+
+S.PredictionAccuracy = 100-S.ErrorMetrics(2);
+
+S.PredictionError = abs(actual-predicted);
+
+fprintf('\nCalculated DP-DMANN results:\n');
+
+fprintf('MAE: %.6f\n',S.ErrorMetrics(1));
+fprintf('MAPE: %.6f\n',S.ErrorMetrics(2));
+fprintf('R2: %.6f\n',S.ErrorMetrics(3));
+fprintf('Relative prediction accuracy: %.6f\n',...
+    S.PredictionAccuracy);
+
+%% SECTION 5: SENSOR NETWORK INITIALIZATION
+
+rng(42,'twister');
+
+network.position = P.area*rand(P.N,2);
+network.energy = P.E0*ones(P.N,1);
+
+network.linkQuality = 0.80+0.20*rand(P.N,1);
+
+network.forwarding = 0.85+0.15*rand(P.N,1);
+
+network.delay = 0.01+0.04*rand(P.N,1);
+
+network.malicious = rand(P.N,1)<0.10;
+
+network.forwarding(network.malicious) = ...
+    0.15+0.35*rand(sum(network.malicious),1);
+
+% DP-DMANN prediction confidence is passed to AFCM.
+
+sampleIndex = randi(numel(S.PredictionError),P.N,1);
+
+network.predictionConfidence = ...
+    exp(-S.PredictionError(sampleIndex));
+
+network.trust = calculateTrust(network,P);
+
+%% SECTION 6: AFCM + EBHO CLUSTERING EVALUATION
+
+S.Cost = zeros(1,5);
+S.Dispersion = zeros(1,5);
+
+for K = 1:5
+
+    [clusterID,centers] = AFCM(network,K,P);
+
+    CH = EBHO(network,clusterID,K,P);
+
+    cost = 0;
+
+    for j = 1:K
+
+        ids = find(clusterID==j);
+
+        d = sqrt(sum(...
+            (network.position(ids,:)-...
+            network.position(CH(j),:)).^2,2));
+
+        cost = cost+sum(d);
+
+    end
+
+    S.Cost(K) = cost;
+
+    counts = accumarray(...
+        clusterID(clusterID>0),1,[K 1]);
+
+    S.Dispersion(K) = sqrt(mean(...
+        (counts-mean(counts)).^2));
+
+end
+
+%% SECTION 7: TDCOR COMMUNICATION EVALUATION
+
+for i = 1:numel(n)
+
+    trial = P;
+    trial.N = n(i);
+
+    net = subsetNetwork(network,n(i));
+
+    [clusterID,~] = AFCM(net,trial.K,trial);
+
+    CH = EBHO(net,clusterID,trial.K,trial);
+
+    routes = TDCOR(net,CH,trial);
+
+    metrics = communicationTrial(...
+        net,clusterID,CH,routes,trial);
+
+    S.Delay(i) = metrics.Delay;
+    S.PDR(i) = metrics.PDR;
+    S.Efficiency(i) = metrics.Efficiency;
+    S.Detection(i) = metrics.Detection;
+    S.Throughput(i) = metrics.Throughput;
+    S.EnergyConsumption(i) = metrics.Energy;
+    S.BufferOccupancy(i) = metrics.Buffer;
+    S.Jitter(i) = metrics.Jitter;
+    S.PacketLoss(i) = metrics.PacketLoss;
+
+end
+
+%% SECTION 8: NETWORK LIFETIME SIMULATION
+
+fprintf('\nRunning lifetime simulation...\n');
+
+eventRates = [0.10 0.20 0.40 0.80];
+
+bestLifetimeError = inf;
+bestLifetimeP = P;
+
+for rate = eventRates
+
+    trial = P;
+    trial.eventRate = rate;
+
+    [E,A,D] = simulateLifetime(network,trial);
+
+    FND = firstCrossing(D,0,true);
+    HND = firstCrossing(D,50,false);
+    LND = firstCrossing(D,100,false);
+
+    values = [FND HND LND];
+
+    calibrationValues = values;
+
+    calibrationValues(isnan(calibrationValues)) = ...
+        P.maxRounds+1;
+
+    err = sqrt(mean(...
+        (calibrationValues-R{9}(:,5)').^2));
+
+    fprintf('Event rate %.2f | RMSE %.4f\n',rate,err);
+
+    if err < bestLifetimeError
+
+        bestLifetimeError = err;
+        bestLifetimeP = trial;
+
+    end
+end
+
+P = bestLifetimeP;
+
+[S.ResidualEnergy,S.Alive,S.Dead] = ...
+    simulateLifetime(network,P);
+
+S.FND = firstCrossing(S.Dead,0,true);
+S.HND = firstCrossing(S.Dead,50,false);
+S.LND = firstCrossing(S.Dead,100,false);
+
+%% SECTION 9: SAVE CALCULATED SIMULATION RESULTS
+
+save(fullfile(out,'Calculated_Simulation.mat'),...
+    'S','P','bestNet','R',...
+    'actual','predicted','bestError',...
+    'bestLifetimeError');
+
+writematrix([n(:),...
+    S.Delay(:),...
+    S.PDR(:),...
+    S.Efficiency(:),...
+    S.Detection(:),...
+    S.Throughput(:),...
+    S.EnergyConsumption(:),...
+    S.BufferOccupancy(:),...
+    S.Jitter(:),...
+    S.PacketLoss(:)],...
+    fullfile(out,'Calculated_Communication.csv'));
+
+writematrix([...
+    (0:P.maxRounds)',...
+    S.ResidualEnergy(:),...
+    S.Alive(:),...
+    S.Dead(:)],...
+    fullfile(out,'Calculated_Lifetime.csv'));
+
+writematrix([actual predicted],...
+    fullfile(out,'Calculated_Predictions.csv'));
+
+fprintf('\nAll processing completed.\n');
+fprintf('Output directory: %s\n',out);
+
+%% =========================================================
+%% FUNCTION 1: DP-DMANN ARCHITECTURE
+%% =========================================================
+
+function layers = buildDPDMANN(P)
+
+layers = [
+
+sequenceInputLayer(P.numFeatures,...
+    'MinLength',P.windowLength,...
+    'Normalization','none')
+
+convolution1dLayer(P.kernelSize,...
+    P.numFilters,'Padding','same')
+
+reluLayer
+
+maxPooling1dLayer(2,'Stride',2)
+
+lstmLayer(P.lstmUnits,...
+    'OutputMode','sequence')
+
+lstmLayer(P.lstmUnits,...
+    'OutputMode','sequence')
+
+selfAttentionLayer(P.numHeads,...
+    P.attentionDimension)
+
+globalAveragePooling1dLayer
+
+fullyConnectedLayer(1)
+
+regressionLayer
+
+];
+
+end
+
+%% =========================================================
+%% FUNCTION 2: AGRICULTURAL SENSOR DATA GENERATION
+%% =========================================================
+
+function data = generateSensorData(N)
+
+rng(42,'twister');
+
+t = (1:N)';
+
+daily = sin(2*pi*t/144);
+seasonal = sin(2*pi*t/1500);
+
+irrigation = zeros(N,1);
+
+events = rand(N,1)<0.015;
+
+for i = 2:N
+
+    irrigation(i) = ...
+        0.96*irrigation(i-1)+0.25*events(i);
+
+end
+
+moisture = 40+5*seasonal-2*daily+...
+    10*irrigation+0.3*randn(N,1);
+
+temperature = 27+5*daily+...
+    2*seasonal+0.2*randn(N,1);
+
+humidity = 65-8*daily+3*seasonal+...
+    0.1*moisture+0.4*randn(N,1);
+
+soilPH = 6.5+0.3*seasonal+...
+    0.12*sin(2*pi*t/250)+...
+    0.015*(moisture-40)+0.02*randn(N,1);
+
+light = 850*max(0,daily)+25*rand(N,1);
+
+data = [moisture temperature humidity soilPH light];
+
+end
+
+%% =========================================================
+%% FUNCTION 3: TIME SERIES SEQUENCES
+%% =========================================================
+
+function [X,Y] = createSequences(data,L,target)
+
+N = size(data,1)-L;
+
+X = cell(N,1);
+Y = zeros(N,1,'single');
+
+for i = 1:N
+
+    X{i} = single(data(i:i+L-1,:)');
+
+    Y(i) = data(i+L,target);
+
+end
+
+end
+
+%% =========================================================
+%% FUNCTION 4: PREDICTION PERFORMANCE METRICS
+%% =========================================================
+
+function M = predictionMetrics(actual,predicted)
+
+actual = double(actual(:));
+predicted = double(predicted(:));
+
+e = actual-predicted;
+
+MAE = mean(abs(e));
+
+valid = abs(actual)>1e-8;
+
+MAPE = 100*mean(abs(e(valid)./actual(valid)));
+
+R2 = 1-sum(e.^2)/...
+    max(sum((actual-mean(actual)).^2),eps);
+
+M = [MAE MAPE R2];
+
+end
+
+%% =========================================================
+%% FUNCTION 5: AFCM
+% Adaptive Fuzzy C-Means Clustering
+%% =========================================================
+
+function [clusterID,centers] = AFCM(net,K,P)
+
+alive = find(net.energy>0);
+
+X = net.position(alive,:);
+
+N = size(X,1);
+
+K = min(K,N);
+
+U = rand(N,K);
+
+U = U./sum(U,2);
+
+dBS = sqrt(sum((X-P.BS).^2,2));
+
+weight = ...
+    0.5*net.energy(alive)/P.E0+...
+    0.3*(1-dBS/max(max(dBS),eps))+...
+    0.2*net.trust(alive);
+
+weight = max(eps,...
+    weight.*net.predictionConfidence(alive));
+
+for t = 1:P.maxFCMIterations
+
+    oldU = U;
+
+    W = U.^P.fuzziness.*weight;
+
+    centers = (W'*X)./max(sum(W,1)',eps);
+
+    D = zeros(N,K);
+
+    for j = 1:K
+
+        D(:,j) = sqrt(sum(...
+            (X-centers(j,:)).^2,2));
+
+    end
+
+    D = max(D,1e-10);
+
+    invD = D.^(-2/(P.fuzziness-1));
+
+    U = invD./sum(invD,2);
+
+    if max(abs(U(:)-oldU(:)))<P.tolerance
+        break;
+    end
+
+end
+
+[~,ids] = max(U,[],2);
+
+for j = 1:K
+
+    if ~any(ids==j)
+
+        counts = accumarray(ids,1,[K 1]);
+
+        [~,largest] = max(counts);
+
+        candidates = find(ids==largest);
+
+        [~,far] = max(D(candidates,largest));
+
+        ids(candidates(far)) = j;
+
+    end
+end
+
+clusterID = zeros(size(net.energy));
+
+clusterID(alive) = ids;
+
+end
+
+%% =========================================================
+%% FUNCTION 6: EBHO
+% Reconstructed Enhanced Bison Herd Optimization
+% Exploration, dominant herd selection, reproduction,
+% exploitation and elimination.
+%% =========================================================
+
+function CH = EBHO(net,clusterID,K,P)
+
+members = cell(K,1);
+costs = cell(K,1);
+
+for j = 1:K
+
+    ids = find(clusterID==j & net.energy>0);
+
+    trusted = ids(net.trust(ids)>=P.trustThreshold);
+
+    if isempty(trusted)
+        trusted = ids;
+    end
+
+    members{j} = trusted;
+
+    scores = zeros(numel(trusted),1);
+
+    for a = 1:numel(trusted)
+
+        node = trusted(a);
+
+        d = sqrt(sum(...
+            (net.position(ids,:)-...
+            net.position(node,:)).^2,2));
+
+        dBS = norm(net.position(node,:)-P.BS);
+
+        energyCost = mean(...
+            radioEnergy(d,P.packetSize,P));
+
+        scores(a) = ...
+            0.30*energyCost/P.E0+...
+            0.35*(1-net.energy(node)/P.E0)+...
+            0.20*mean(d)/P.area+...
+            0.10*dBS/P.area+...
+            0.05*(1-net.trust(node));
+
+    end
+
+    costs{j} = scores;
+
+end
+
+herd = rand(P.population,K);
+
+fitness = zeros(P.population,1);
+
+for i = 1:P.population
+
+    fitness(i) = herdFitness(herd(i,:),costs);
+
+end
+
+[bestFitness,b] = min(fitness);
+
+best = herd(b,:);
+
+for t = 1:P.maxEBHOIterations
+
+    scale = 1-t/P.maxEBHOIterations;
+
+    for i = 1:P.population
+
+        current = herd(i,:);
+
+        partner = herd(randi(P.population),:);
+
+        q = rand;
+
+        if q<0.25
+
+            % Herd exploration
+
+            candidate = current+...
+                rand(1,K).*(partner-current);
+
+        elseif q<0.50
+
+            % Dominant individual selection
+
+            candidate = current+...
+                rand(1,K).*(best-current);
+
+        elseif q<0.75
+
+            % Reproductive interaction
+
+            alpha = rand(1,K);
+
+            candidate = alpha.*current+...
+                (1-alpha).*partner;
+
+        else
+
+            % Local exploitation
+
+            candidate = best+...
+                0.1*scale*randn(1,K);
+
+        end
+
+        candidate = max(0,min(1,candidate));
+
+        f = herdFitness(candidate,costs);
+
+        if f<fitness(i)
+
+            herd(i,:) = candidate;
+
+            fitness(i) = f;
+
+        end
+
+        if fitness(i)<bestFitness
+
+            bestFitness = fitness(i);
+
+            best = herd(i,:);
+
+        end
+
+    end
+
+    % Elimination of weak herd members
+
+    [~,worst] = max(fitness);
+
+    candidate = rand(1,K);
+
+    f = herdFitness(candidate,costs);
+
+    if f<fitness(worst)
+
+        herd(worst,:) = candidate;
+
+        fitness(worst) = f;
+
+        if f<bestFitness
+
+            bestFitness = f;
+            best = candidate;
+
+        end
+
+    end
+
+end
+
+CH = zeros(K,1);
+
+for j = 1:K
+
+    ids = members{j};
+
+    index = min(numel(ids),...
+        1+floor(best(j)*numel(ids)));
+
+    CH(j) = ids(index);
+
+end
+
+end
+
+%% =========================================================
+%% FUNCTION 7: EBHO FITNESS FUNCTION
+%% =========================================================
+
+function f = herdFitness(solution,costs)
+
+f = 0;
+
+for j = 1:numel(costs)
+
+    c = costs{j};
+
+    index = min(numel(c),...
+        1+floor(solution(j)*numel(c)));
+
+    f = f+c(index);
+
+end
+
+f = f/numel(costs);
+
+end
+
+%% =========================================================
+%% FUNCTION 8: FUZZY TRUST EVALUATION
+%% =========================================================
+
+function trust = calculateTrust(net,P)
+
+energy = net.energy/P.E0;
+
+delay = 1-net.delay/max(max(net.delay),eps);
+
+inputs = [net.forwarding energy...
+    net.linkQuality delay];
+
+inputs = max(0,min(1,inputs));
+
+low = max(0,1-2*inputs);
+
+medium = max(0,1-abs(2*inputs-1));
+
+high = max(0,2*inputs-1);
+
+fuzzy = (0.2*low+0.6*medium+high)./...
+    max(low+medium+high,eps);
+
+direct = fuzzy*[0.40;0.25;0.25;0.10];
+
+indirect = zeros(size(direct));
+
+for i = 1:numel(direct)
+
+    d = sqrt(sum(...
+        (net.position-net.position(i,:)).^2,2));
+
+    ids = find(d>0 & ...
+        d<=P.communicationRange & ...
+        net.energy>0);
+
+    if isempty(ids)
+
+        indirect(i) = direct(i);
+
+    else
+
+        indirect(i) = mean(direct(ids));
+
+    end
+
+end
+
+trust = 0.7*direct+0.3*indirect;
+
+trust(net.energy<=0) = 0;
+
+end
+
+%% =========================================================
+%% FUNCTION 9: TDCOR
+% Trust-Based Cross-Layer Routing
+%% =========================================================
+
+function routes = TDCOR(net,CH,P)
+
+N = size(net.position,1);
+
+routes = cell(numel(CH),1);
+
+sinkDistance = sqrt(sum(...
+    (net.position-P.BS).^2,2));
+
+for j = 1:numel(CH)
+
+    current = CH(j);
+
+    path = current;
+
+    visited = false(N,1);
+
+    for hop = 1:N
+
+        visited(current) = true;
+
+        if sinkDistance(current)<=P.communicationRange
+
+            path(end+1) = 0;
+
+            break;
+
+        end
+
+        d = sqrt(sum(...
+            (net.position-net.position(current,:)).^2,2));
+
+        ids = find(...
+            d>0 & ...
+            d<=P.communicationRange & ...
+            net.energy>0 & ...
+            net.trust>=P.trustThreshold & ...
+            sinkDistance<sinkDistance(current) & ...
+            ~visited);
+
+        if isempty(ids)
+            break;
+        end
+
+        progress = ...
+            (sinkDistance(current)-sinkDistance(ids))/...
+            max(sinkDistance(current),eps);
+
+        score = ...
+            0.30*net.trust(ids)+...
+            0.30*net.energy(ids)/P.E0+...
+            0.20*net.linkQuality(ids)+...
+            0.20*progress;
+
+        [~,index] = max(score);
+
+        current = ids(index);
+
+        path(end+1) = current;
+
+    end
+
+    routes{j} = path;
+
+end
+
+end
+
+%% =========================================================
+%% FUNCTION 10: COMMUNICATION PERFORMANCE
+%% =========================================================
+
+function M = communicationTrial(net,clusterID,CH,routes,P)
+
+N = numel(net.energy);
+
+generated = 0;
+delivered = 0;
+
+totalEnergy = 0;
+
+delays = [];
+
+queue = zeros(numel(CH),1);
+
+bufferHistory = [];
+
+bufferCapacity = 100;
+
+duration = 100;
+
+slotTime = 0.01;
+
+for t = 1:duration
+
+    active = find(rand(N,1)<P.eventRate);
+
+    generated = generated+numel(active);
+
+    for a = 1:numel(active)
+
+        node = active(a);
+
+        c = clusterID(node);
+
+        if c==0
+            continue;
+        end
+
+        head = CH(c);
+
+        d = norm(...
+            net.position(node,:)-net.position(head,:));
+
+        if d>P.communicationRange
+            continue;
+        end
+
+        totalEnergy = totalEnergy+...
+            radioEnergy(d,P.packetSize,P);
+
+        probability = ...
+            net.linkQuality(node)*...
+            exp(-0.1*(d/P.communicationRange)^2);
+
+        if rand>probability
+            continue;
+        end
+
+        if queue(c)<bufferCapacity
+
+            queue(c) = queue(c)+1;
+
+        end
+
+    end
+
+    bufferHistory(end+1) = ...
+        100*mean(queue/bufferCapacity);
+
+    for c = 1:numel(CH)
+
+        path = routes{c};
+
+        if isempty(path) || path(end)~=0
+            continue;
+        end
+
+        if queue(c)==0
+            continue;
+        end
+
+        packets = min(queue(c),10);
+
+        for packet = 1:packets
+
+            success = true;
+
+            delay = slotTime*(1+queue(c)/10);
+
+            for h = 1:numel(path)-1
+
+                sender = path(h);
+                receiver = path(h+1);
+
+                if receiver==0
+
+                    pos = P.BS;
+                    quality = net.linkQuality(sender);
+
+                else
+
+                    pos = net.position(receiver,:);
+
+                    quality = sqrt(...
+                        net.linkQuality(sender)*...
+                        net.linkQuality(receiver));
+
+                end
+
+                d = norm(net.position(sender,:)-pos);
+
+                totalEnergy = totalEnergy+...
+                    radioEnergy(d,P.packetSize,P);
+
+                if receiver~=0
+
+                    totalEnergy = totalEnergy+...
+                        P.packetSize*P.Erx;
+
+                end
+
+                delay = delay+slotTime+...
+                    net.delay(sender);
+
+                if rand>quality*net.forwarding(sender)
+
+                    success = false;
+
+                    break;
+
+                end
+
+            end
+
+            if success
+
+                delivered = delivered+1;
+
+                delays(end+1) = delay*1000;
+
+            end
+
+        end
+
+        queue(c) = queue(c)-packets;
+
+    end
+
+end
+
+M.PDR = delivered/max(generated,1);
+
+M.PacketLoss = 100*(1-M.PDR);
+
+M.Throughput = ...
+    delivered*P.packetSize/(duration*slotTime*1e6);
+
+M.Energy = totalEnergy*1000;
+
+M.Buffer = mean(bufferHistory);
+
+detected = net.trust<P.trustThreshold;
+
+M.Detection = 100*sum(detected & net.malicious)/...
+    max(sum(net.malicious),1);
+
+% Efficiency defined here as successful malicious/normal
+% node identification rate.
+
+M.Efficiency = 100*mean(detected==net.malicious);
+
+if isempty(delays)
+
+    M.Delay = NaN;
+    M.Jitter = NaN;
+
+else
+
+    M.Delay = mean(delays);
+
+    if numel(delays)>1
+
+        M.Jitter = mean(abs(diff(delays)));
+
+    else
+
+        M.Jitter = NaN;
+
+    end
+
+end
+
+end
+
+%% =========================================================
+%% FUNCTION 11: NETWORK LIFETIME
+% Integrated AFCM + EBHO + TDCOR energy simulation
+%% =========================================================
+
+function [E,A,D] = simulateLifetime(net,P)
+
+rng(100,'twister');
+
+N = numel(net.energy);
+
+E = zeros(1,P.maxRounds+1);
+A = zeros(1,P.maxRounds+1);
+D = zeros(1,P.maxRounds+1);
+
+E(1) = sum(net.energy);
+A(1) = 100;
+D(1) = 0;
+
+CH = [];
+
+for round = 1:P.maxRounds
+
+    alive = find(net.energy>0);
+
+    if isempty(alive)
+
+        E(round+1:end) = 0;
+        A(round+1:end) = 0;
+        D(round+1:end) = 100;
+
+        break;
+
+    end
+
+    recluster = isempty(CH) || ...
+        mod(round-1,P.reclusterInterval)==0;
+
+    if ~isempty(CH)
+
+        recluster = recluster || ...
+            any(net.energy(CH)<=0);
+
+    end
+
+    if recluster
+
+        net.trust = calculateTrust(net,P);
+
+        K = min(P.K,numel(alive));
+
+        [clusterID,~] = AFCM(net,K,P);
+
+        CH = EBHO(net,clusterID,K,P);
+
+        routes = TDCOR(net,CH,P);
+
+    end
+
+    expenditure = zeros(N,1);
+
+    events = rand(N,1)<P.eventRate;
+
+    events(net.energy<=0) = false;
+
+    for c = 1:numel(CH)
+
+        head = CH(c);
+
+        ids = find(clusterID==c & events);
+
+        if isempty(ids)
+            continue;
+        end
+
+        ids(ids==head) = [];
+
+        d = sqrt(sum(...
+            (net.position(ids,:)-...
+            net.position(head,:)).^2,2));
+
+        reachable = d<=P.communicationRange;
+
+        ids = ids(reachable);
+
+        d = d(reachable);
+
+        tx = radioEnergy(d,P.packetSize,P);
+
+        expenditure(ids) = expenditure(ids)+tx;
+
+        expenditure(head) = expenditure(head)+...
+            numel(ids)*P.packetSize*P.Erx;
+
+        packets = ceil(P.aggregationRatio*...
+            (numel(ids)+double(events(head))));
+
+        path = routes{c};
+
+        if isempty(path) || path(end)~=0
+            continue;
+        end
+
+        for h = 1:numel(path)-1
+
+            sender = path(h);
+
+            receiver = path(h+1);
+
+            if net.energy(sender)<=0
+                break;
+            end
+
+            if receiver==0
+
+                pos = P.BS;
+
+            else
+
+                if net.energy(receiver)<=0
+                    break;
+                end
+
+                pos = net.position(receiver,:);
+
+                expenditure(receiver) = ...
+                    expenditure(receiver)+...
+                    packets*P.packetSize*P.Erx;
+
+            end
+
+            distance = norm(...
+                net.position(sender,:)-pos);
+
+            expenditure(sender) = ...
+                expenditure(sender)+...
+                packets*radioEnergy(...
+                distance,P.packetSize,P);
+
+        end
+
+    end
+
+    net.energy = max(0,net.energy-expenditure);
+
+    E(round+1) = sum(net.energy);
+
+    A(round+1) = 100*sum(net.energy>0)/N;
+
+    D(round+1) = 100-A(round+1);
+
+end
+
+end
+
+%% =========================================================
+%% FUNCTION 12: RADIO ENERGY MODEL
+%% =========================================================
+
+function E = radioEnergy(distance,bits,P)
+
+d0 = sqrt(P.Efs/P.Emp);
+
+E = bits*P.Etx*ones(size(distance));
+
+freeSpace = distance<d0;
+
+multiPath = ~freeSpace;
+
+E(freeSpace) = E(freeSpace)+...
+    bits*P.Efs*distance(freeSpace).^2;
+
+E(multiPath) = E(multiPath)+...
+    bits*P.Emp*distance(multiPath).^4;
+
+end
+
+%% =========================================================
+%% FUNCTION 13: NETWORK SUBSET
+%% =========================================================
+
+function net = subsetNetwork(network,N)
+
+fields = fieldnames(network);
+
+for j = 1:numel(fields)
+
+    value = network.(fields{j});
+
+    net.(fields{j}) = value(1:N,:);
+
+end
+
+end
+
+%% =========================================================
+%% FUNCTION 14: LIFETIME CROSSING
+%% =========================================================
+
+function value = firstCrossing(D,threshold,strict)
+
+if strict
+
+    index = find(D>threshold,1);
+
+else
+
+    index = find(D>=threshold,1);
+
+end
+
+if isempty(index)
+
+    value = NaN;
+
+else
+
+    value = index-1;
+
+end
+
+end
+
+%% =========================================================
+%% FUNCTION 15: CREATE FIGURE WITH ORIGINAL PAPER TITLE
+%% =========================================================
+
+function f = newFigure(num)
+
+figureTitles = {
+    'Performance of Cost Function'
+    'Performance of Dispersion'
+    'Performance of Network Lifetime'
+    'Performance of Average Delay'
+    'Performance of Packet Delivery Ratio'
+    'Performance of Efficiency Rate'
+    'Performance of Detection Ratio'
+    'Performance of Throughput'
+    'Performance of Energy Consumption'
+    'Performance of Buffer Occupancy'
+    'Performance of Jitter'
+    'Performance of Packet Loss Ratio'
+    'Performance of Alive Sensor Nodes'
+    'Performance of Dead Sensor Nodes'
+    'Performance of Residual Energy'
+    'Performance of Error Calculation'
+    'Performance of Prediction Accuracy'
+};
+
+figureTitle = sprintf('Figure %d - %s',num,figureTitles{num-6});
+
+f = figure(...
+    'Color','white',...
+    'Position',[100 100 650 540],...
+    'Name',figureTitle,...
+    'NumberTitle','off');
+
+end
+
+%% =========================================================
+%% FUNCTION 16: MULTILINE PERFORMANCE GRAPH
+%% =========================================================
+
+function f = lineGraph(num,slug,x,Y,names,...
+    xlab,ylab,yl,yt,loc,smooth,C,out)
+
+f = newFigure(num);
+
+hold on;
+
+markers = {'s','d','^','v','d'};
+
+h = gobjects(size(Y,1),1);
+
+for j = 1:size(Y,1)
+
+    if smooth
+
+        xx = linspace(x(1),x(end),1001);
+
+        yy = pchip(x,Y(j,:),xx);
+
+        plot(xx,yy,...
+            'Color',C(j,:),...
+            'LineWidth',1.5,...
+            'HandleVisibility','off');
+
+        plot(x,Y(j,:),markers{j},...
+            'Color',C(j,:),...
+            'MarkerFaceColor',C(j,:),...
+            'MarkerSize',5,...
+            'HandleVisibility','off');
+
+        h(j) = plot(NaN,NaN,...
+            ['-' markers{j}],...
+            'Color',C(j,:),...
+            'MarkerFaceColor',C(j,:),...
+            'LineWidth',1.5);
+
+    else
+
+        h(j) = plot(x,Y(j,:),...
+            ['-' markers{j}],...
+            'Color',C(j,:),...
+            'MarkerFaceColor',C(j,:),...
+            'MarkerEdgeColor',C(j,:),...
+            'MarkerSize',5,...
+            'LineWidth',1.5);
+
+    end
+
+end
+
+xt = x;
+
+if smooth
+    xt = 0:1000:5000;
+end
+
+formatAxes(xlab,ylab,...
+    [x(1) x(end)],yl,xt,yt);
+
+legend(h,names,'Location',loc);
+
+hold off;
+
+exportFigure(f,num,slug,out);
+
+end
+
+%% =========================================================
+%% FUNCTION 17: GRAPH FORMATTING
+%% =========================================================
+
+function formatAxes(xlab,ylab,xl,yl,xt,yt)
+
+ax = gca;
+
+ax.FontName = 'Times New Roman';
+ax.FontSize = 11;
+ax.FontWeight = 'bold';
+
+ax.LineWidth = 1;
+
+ax.XColor = 'black';
+ax.YColor = 'black';
+
+ax.GridLineStyle = ':';
+ax.GridColor = [0.3 0.3 0.3];
+ax.GridAlpha = 0.65;
+
+ax.Layer = 'bottom';
+ax.TickDir = 'out';
+
+ax.XMinorGrid = 'off';
+ax.YMinorGrid = 'off';
+
+xlabel(xlab,...
+    'FontName','Times New Roman',...
+    'FontSize',12,...
+    'FontWeight','bold');
+
+ylabel(ylab,...
+    'FontName','Times New Roman',...
+    'FontSize',12,...
+    'FontWeight','bold');
+
+xlim(xl);
+ylim(yl);
+
+xticks(xt);
+yticks(yt);
+
+pbaspect([1.24 1 1]);
+
+grid on;
+box on;
+
+end
+
+%% =========================================================
+%% FUNCTION 18: EXPORT PNG AND MATLAB FIG
+%% =========================================================
+
+function exportFigure(f,num,slug,out)
+
+lg = findobj(f,'Type','legend');
+
+set(lg,...
+    'FontName','Times New Roman',...
+    'FontSize',10,...
+    'FontWeight','bold',...
+    'Color','white',...
+    'EdgeColor','black',...
+    'Box','on');
+
+base = fullfile(out,...
+    sprintf('Figure%d_%s_reference',num,slug));
+
+exportgraphics(f,[base '.png'],'Resolution',600);
+
+savefig(f,[base '.fig']);
+
+end
+%% =========================================================
+%% FUNCTION 19: SIMULATION CONFIGURATION
+%% =========================================================
+
+function [n,k,r,P] = simulationConfiguration()
+
+n = 200:200:1000;
+k = 1:5;
+r = 0:500:5000;
+
+% Simulation parameters
+
+P.N = 1000;
+P.area = 1000;
+P.BS = [500 500];
+P.E0 = 2;
+P.K = 10;
+
+P.packetSize = 4096;
+P.Etx = 50e-9;
+P.Erx = 50e-9;
+P.Efs = 10e-12;
+P.Emp = 0.0013e-12;
+
+P.fuzziness = 2;
+P.maxFCMIterations = 100;
+P.tolerance = 1e-5;
+
+P.population = 30;
+P.maxEBHOIterations = 50;
+
+P.trustThreshold = 0.70;
+P.communicationRange = 350;
+
+P.maxRounds = 5000;
+P.eventRate = 0.20;
+P.aggregationRatio = 0.20;
+P.reclusterInterval = 100;
+
+P.numFeatures = 5;
+P.windowLength = 10;
+P.numFilters = 64;
+P.kernelSize = 3;
+P.lstmUnits = 128;
+P.numHeads = 4;
+P.attentionDimension = 64;
+P.learningRate = 0.001;
+P.batchSize = 32;
+P.epochs = 100;
+
+end
+
+%% =========================================================
+%% FUNCTION 20: PUBLISHED EXISTING DATA
+%% =========================================================
+
+function R = publishedReferenceData()
+
+R = cell(1,23);
+
+% Published reference data (not calculated simulation outputs)
+% Rows represent the five comparative algorithms.
+% Values are taken from manuscript tables or digitized graphs.
+
+% Figure 7: AFCM and EBHO – Cost Function
+
+R{7} = [
+1100 1690 1760 1830 1960
+1070 1500 1730 1810 1900
+770 860 970 1000 1050
+670 720 870 920 1010
+520 560 630 750 820];
+
+% Figure 8: AFCM – Dispersion
+
+R{8} = [
+3.7 3.7 4.8 5.4 6.7
+2.6 3.5 4.6 5.3 5.9
+2.1 2.5 3.7 4.8 5.2
+1.8 2.1 2.7 3.9 4.9
+0.8 0.95 1.3 1.65 1.85];
+
+% Figure 9: Network Lifetime
+
+R{9} = [
+520 590 850 1050 1900
+1200 1650 1900 1950 2250
+1900 2100 2300 2900 3300];
+
+% Figure 10: TDCOR – Average Delay
+
+R{10} = [
+130 160 180 200 230
+110 140 165 180 210
+100 120 150 160 190
+90 100 125 155 170
+70 80 90 110 150];
+
+% Figure 11: TDCOR – Packet Delivery Ratio
+
+R{11} = [
+70 60 50 40 30
+75 65 60 50 40
+80 70 64 60 50
+85 80 75 62 59
+93 84 81 79 75]/100;
+
+% Figure 12: Efficiency Rate
+
+R{12} = [
+92.6 91.3 90.5 89.7 88.4
+93.5 92.7 91.6 90.1 89.6
+94.4 93.2 92.4 91.0 90.2
+95.6 94.2 93.3 92.4 91.9
+99.2 96.7 95.1 94.8 93.3];
+
+% Figure 13: TDCOR – Detection Ratio
+
+R{13} = [
+75 70 67 61 54
+79 77 75 67 60
+84 82 79 73 68
+88 86 83 78 74
+95 91 86 83 80];
+
+% Figure 14: Throughput
+
+R{14} = [
+.86 .66 .59 .46 .35
+.88 .69 .63 .54 .43
+.90 .72 .69 .58 .49
+.92 .76 .72 .65 .56
+.98 .81 .77 .71 .67];
+
+% Figure 15: Energy Consumption
+
+R{15} = [
+123 138 145 157 164
+115 130 133 145 153
+108 118 125 137 148
+96 110 118 126 132
+85 100 112 121 124];
+
+% Figure 16: Buffer Occupancy
+
+R{16} = [
+19.5 22.8 25.8 26.4 28.3
+17.3 17.7 19.0 23.4 26.2
+13.2 15.5 16.8 22.0 24.8
+9.2 13.4 15.5 17.1 22.5
+3.6 7.6 13.2 15.5 21.2];
+
+% Figure 17: Jitter
+
+R{17} = [
+.87 .77 .74 .70 .64
+.78 .72 .69 .65 .61
+.70 .67 .65 .62 .57
+.63 .56 .54 .51 .48
+.43 .41 .39 .36 .32];
+
+% Figure 18: Packet Loss Ratio
+
+R{18} = [
+6.9 10.8 11.5 14.3 15.7
+5.9 7.7 8.7 9.6 10.2
+4.4 6.9 7.4 8.9 9.5
+3.8 4.2 5.6 6.8 7.1
+1.3 1.9 2.1 2.5 3.4];
+
+% Figure 19: Alive Sensor Nodes
+
+R{19} = [
+100 94 78 43 0 0 0 0 0 0 0
+100 96 88 54 45 0 0 0 0 0 0
+100 99 95 65 36 27 0 0 0 0 0
+100 100 100 87 58 35 24 0 0 0 0
+100 100 100 98 84 63 56 33 21 0 0];
+
+% Figure 20: Dead Sensor Nodes
+
+R{20} = [
+0 25 33 65 100 100 100 100 100 100 100
+0 15 28 55 100 100 100 100 100 100 100
+0 10 25 45 85 100 100 100 100 100 100
+0 0 20 41 80 90 100 100 100 100 100
+0 0 5 35 40 75 80 85 95 100 100];
+
+% Figure 21: Residual Energy
+
+R{21} = [
+100 91 62 33 21 0 0 0 0 0 0
+100 95 72 43 35 3 0 0 0 0 0
+100 97 85 77 45 5 0 0 0 0 0
+100 97 86 78 55 34 6 0 0 0 0
+100 99 96 87 65 55 45 40 30 0 0];
+
+% Figure 22: DP-DMANN – Prediction Error
+
+R{22} = [
+0.5685 3.8695 0.9513
+0.4889 2.8450 0.9635
+0.3888 2.7865 0.9724
+0.0507 1.9471 0.9846
+0.0354 0.6992 0.9957];
+
+% Figure 23: DP-DMANN – Prediction Accuracy
+
+R{23} = [94.6 95.7 98.1 98.9 99.5];
+
+end
